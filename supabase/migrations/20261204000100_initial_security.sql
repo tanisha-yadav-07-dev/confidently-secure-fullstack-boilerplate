@@ -12,8 +12,11 @@ create table if not exists public.profiles (
 alter table public.profiles enable row level security;
 alter table public.profiles force row level security;
 
-revoke all on table public.profiles from anon;
-grant select, insert, update on table public.profiles to authenticated;
+-- Start from no client grants, then grant only the columns required.
+revoke all on table public.profiles from public, anon, authenticated;
+grant select on table public.profiles to authenticated;
+grant insert (id, display_name) on table public.profiles to authenticated;
+grant update (display_name) on table public.profiles to authenticated;
 
 create policy "profiles_select_own"
   on public.profiles for select to authenticated
@@ -40,7 +43,10 @@ create table if not exists private.webhook_receipts (
   received_at timestamptz not null default now(),
   primary key (provider, event_id)
 );
+
+alter table private.webhook_receipts enable row level security;
+alter table private.webhook_receipts force row level security;
 revoke all on table private.webhook_receipts from public, anon, authenticated;
 
--- updated_at is managed by application code or a narrowly scoped trigger added later.
+-- updated_at is server-managed: authenticated clients cannot write this column.
 -- No broad grants, views, or privileged functions are created by this migration.
