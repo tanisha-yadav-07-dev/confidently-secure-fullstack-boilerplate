@@ -1,7 +1,5 @@
 -- SecureStack baseline schema.
 -- No client-controlled role column, no public admin account, and no SECURITY DEFINER functions.
-create extension if not exists pgcrypto with schema extensions;
-
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text check (char_length(display_name) <= 80),
@@ -30,6 +28,24 @@ create policy "profiles_update_own"
   on public.profiles for update to authenticated
   using ((select auth.uid()) = id)
   with check ((select auth.uid()) = id);
+
+-- Keep updated_at accurate without allowing clients to set it directly.
+create or replace function private.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  new.updated_at = pg_catalog.now();
+  return new;
+end;
+$;
+
+revoke all on function private.set_updated_at() from public, anon, authenticated;
+
+create trigger profiles_set_updated_at
+before update on public.profiles
+for each row execute function private.set_updated_at();
 
 -- Do not trust user_metadata for roles or authorization.
 -- Add product-specific tables only with explicit ownership/membership RLS.
