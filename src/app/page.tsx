@@ -1,11 +1,13 @@
+import Link from "next/link";
+
 export default function HomePage() {
   return (
     <main className="shell">
       <nav className="nav" aria-label="Main navigation">
-        <a className="brand" href="/" aria-label="SecureStack home">
+        <Link className="brand" href="/" aria-label="SecureStack home">
           <span className="brand-mark" aria-hidden="true">S</span>
           <span>SECURESTACK</span>
-        </a>
+        </Link>
         <a className="nav-link" href="https://github.com/tanisha-yadav-07-dev/confidently-secure-fullstack-boilerplate">
           GitHub <span aria-hidden="true">↗</span>
         </a>
