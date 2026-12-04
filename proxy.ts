@@ -3,9 +3,14 @@ import { createServerClient } from "@supabase/ssr";
 
 function buildCsp(nonce: string) {
   const isDev = process.env.NODE_ENV !== "production";
-  const supabaseOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL
-    ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin
-    : "";
+  let supabaseOrigin = "";
+  try {
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+      supabaseOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin;
+    }
+  } catch {
+    // Invalid public configuration is rejected by the Supabase client factory.
+  }
 
   return [
     "default-src 'self'",
@@ -31,7 +36,6 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("Content-Security-Policy", csp);
 
   let response = NextResponse.next({ request: { headers: requestHeaders } });
-
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
@@ -41,6 +45,10 @@ export async function proxy(request: NextRequest) {
         getAll: () => request.cookies.getAll(),
         setAll(cookiesToSet) {
           for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
+          requestHeaders.set(
+            "cookie",
+            request.cookies.getAll().map(({ name, value }) => `${name}=${value}`).join("; ")
+          );
           response = NextResponse.next({ request: { headers: requestHeaders } });
           for (const { name, value, options } of cookiesToSet) {
             response.cookies.set(name, value, options);
@@ -49,7 +57,8 @@ export async function proxy(request: NextRequest) {
       }
     });
 
-    // Refresh/validate the auth session. Never use getSession() for authorization.
+    // Refresh the cookie session. Authorization must still call auth.getUser()
+    // in the route/server action that owns the protected resource.
     await supabase.auth.getUser();
   }
 
