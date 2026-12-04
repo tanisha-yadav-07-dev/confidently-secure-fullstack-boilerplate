@@ -64,3 +64,10 @@ security, secure, saas, saas-boilerplate, full-stack-boilerplate, security-first
 ## Status
 
 This is a starter foundation, not a certification or a claim that every planned integration is production-ready. Run the full test suite and review the generated security configuration for your deployment domains before handling real users or payments.
+
+
+## Cybersecurity philosophy
+
+> In cybersecurity, the goal is to make the attack more expensive than the reward.
+
+SecureStack is built around this principle: reduce the attack surface, make abuse costly, limit the blast radius, and ensure sensitive actions require server-side verification and explicit authorization. No single control guarantees security; layered defenses, safe defaults, monitoring, and continuous testing work together to raise the cost of attacking the system.
