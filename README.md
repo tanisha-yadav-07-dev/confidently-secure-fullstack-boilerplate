@@ -84,7 +84,6 @@ The CI workflow currently installs from `package.json`. Generate and commit `pac
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | Public |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key | Public |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Siteverify secret | Server only |
-| `APP_BASE_URL` | Reserved for canonical application URL configuration | Server configuration |
 
 Never place service-role keys, OAuth client secrets, payment secrets, webhook signing secrets, or private API keys in a `NEXT_PUBLIC_*` variable.
 
