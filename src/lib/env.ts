@@ -18,9 +18,3 @@ export function hasSupabaseConfig(): boolean {
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   );
 }
-
-export function getServerSecret(name: "TURNSTILE_SECRET_KEY"): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing required server configuration: ${name}`);
-  return value;
-}
