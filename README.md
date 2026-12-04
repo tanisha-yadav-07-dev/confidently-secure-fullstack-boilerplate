@@ -1,73 +1,148 @@
 # Build SaaS. Start secure.
 
-**A security-first SaaS boilerplate for full-stack developers.** Production-minded architecture, standard webhooks, and ready-to-configure integrations—built to help you ship faster without overlooking security.
+**A security-first, full-stack SaaS boilerplate for developers who want security built into the foundation—not bolted on later.**
+
+Production-minded architecture, reusable security controls, and integration-ready patterns to help you ship faster without treating security as an afterthought.
 
 Built for SaaS founders, full-stack developers, indie hackers, and startup teams.
 
-## Included foundation
+> **Cybersecurity philosophy**
+>
+> In cybersecurity, the goal is to make the attack more expensive than the reward.
 
-- Next.js App Router + strict TypeScript
-- Supabase SSR clients with cookie-based sessions
-- Session refresh in the Next.js 16 `proxy.ts` convention
-- Per-request nonce-based Content Security Policy and baseline security headers
-- Server-side Cloudflare Turnstile verification helper (fail closed)
-- Supabase starter migration with RLS, ownership policies, and a private webhook receipt table
-- Health endpoint, environment validation, and a small accessible landing page
-- No client-side secrets, no client-trusted roles, and no public admin surface
+Our approach is to reduce the attack surface, raise the cost of abuse, limit the blast radius, and protect sensitive operations with layered controls. No single tool makes an application secure. Good architecture, strict authorization, safe defaults, monitoring, and continuous verification work together.
 
-## Integrations roadmap
+## What is included
 
-Arcjet bot protection/rate limits, Google OAuth via Supabase Auth, Stripe checkout + signed webhooks, Shopify OAuth + signed webhooks, and a constrained Groq assistant should be enabled as isolated server-side modules. They are not active until their server configuration, callback validation, database policies, and tests are implemented.
+- **Next.js App Router and TypeScript** — a small, structured application foundation.
+- **Supabase SSR authentication clients** — browser and server clients with cookie-based sessions.
+- **Session refresh proxy** — uses the Next.js 16 `proxy.ts` convention.
+- **Security headers and CSP** — per-request nonce-based Content Security Policy and baseline browser protections.
+- **Turnstile verification helper** — server-side Siteverify call; requires the expected hostname and action and fails closed.
+- **Database security baseline** — profile ownership policies, row-level security, and a non-exposed schema for webhook receipts.
+- **Environment validation** — public configuration is separated from server-only secrets.
+- **CI workflow** — lint, TypeScript validation, and a production build.
 
-## Requirements
+## Technology
 
-- Node.js 22+
-- A Supabase project (use a dedicated project for this starter)
+- Next.js 16
+- React 19
+- TypeScript
+- Supabase Auth and PostgreSQL
+- Cloudflare Turnstile (server verification helper)
+
+## Quick start
+
+### Requirements
+
+- Node.js 22 or newer
 - npm
+- A Supabase project
 
-## Setup
+### Install
 
-1. Copy `.env.example` to `.env.local`.
-2. Add your Supabase project URL and publishable key.
-3. Install dependencies with `npm install` and commit the generated `package-lock.json`.
-4. Apply the SQL migration using the Supabase CLI after reviewing it in your own project.
-5. Run `npm run dev`.
-6. Run `npm run lint`, `npm run typecheck`, and `npm run build` before deployment.
+```bash
+git clone https://github.com/tanisha-yadav-07-dev/confidently-secure-fullstack-boilerplate.git
+cd confidently-secure-fullstack-boilerplate
+cp .env.example .env.local
+npm install
+```
 
-The app intentionally does not ship with service-role keys, provider secrets, or live payment credentials. Never put secrets in `NEXT_PUBLIC_*` variables.
+Add the Supabase project URL and publishable key to `.env.local`:
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+```
+
+Then run:
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+### Database
+
+Review and apply the migration in `supabase/migrations/` using the Supabase CLI or SQL editor. Apply migrations to a dedicated development project first; do not run unreviewed migrations against a production database.
+
+### Validate locally
+
+```bash
+npm run lint
+npm run typecheck
+npm run build
+```
+
+The CI workflow currently installs from `package.json`. Generate and commit `package-lock.json` with your chosen npm version before relying on `npm ci` for reproducible installs.
 
 ## Environment variables
 
-| Variable | Where it is used | Secret? |
+| Variable | Purpose | Exposure |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Browser + server | No |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser + server | No |
-| `TURNSTILE_SECRET_KEY` | Server only | Yes |
-| `APP_BASE_URL` | Server configuration | No |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | Public |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key | Public |
+| `TURNSTILE_SECRET_KEY` | Cloudflare Siteverify secret | Server only |
+| `APP_BASE_URL` | Reserved for canonical application URL configuration | Server configuration |
 
-## Security invariants
+Never place service-role keys, OAuth client secrets, payment secrets, webhook signing secrets, or private API keys in a `NEXT_PUBLIC_*` variable.
 
-- Authentication is not authorization: every protected server action/route must call `auth.getUser()` and enforce resource ownership.
-- Never authorize from `user_metadata`, client-supplied IDs, hidden UI controls, or a role value stored in browser state.
-- Keep service-role/secret keys on trusted servers only. Prefer publishable keys for normal app traffic.
-- Verify Turnstile tokens on the server with expected hostname/action checks.
-- Verify webhook signatures against the raw request body before processing; persist provider event IDs for idempotency.
-- Use explicit RLS policies for every exposed table. Do not add broad `SECURITY DEFINER` functions or views that bypass RLS.
-- Never log environment objects, credentials, cookies, authorization headers, OAuth codes, or webhook payload secrets.
-- Keep authenticated responses private and non-cacheable.
-- Do not enable a provider integration until its callback, signature, replay, ownership, and failure-path tests pass.
+## Security model
+
+### Authentication is not authorization
+
+A valid session identifies a user; it does not grant access to every resource. Every protected Route Handler, Server Action, and server-side operation must independently validate the user with Supabase `auth.getUser()` and enforce ownership or membership for the requested resource.
+
+### Database access
+
+- Enable RLS on every table exposed through the Supabase Data API.
+- Write explicit policies for each operation.
+- Scope reads and writes to the authenticated user or verified organization membership.
+- Never trust client-supplied ownership IDs, user metadata, hidden UI controls, or browser state for authorization.
+- Keep privileged service-role operations on trusted server code only.
+
+### Bot and abuse protection
+
+Turnstile must be verified server-side. The supplied helper checks success, hostname, and action. A production form must call it before performing the protected operation and must not treat a browser-side callback or boolean as proof of verification.
+
+Add rate limiting and abuse monitoring at the server/API boundary before exposing expensive or sensitive operations.
+
+### Webhooks and integrations
+
+Provider integrations are not enabled merely because their names appear in the roadmap. Before enabling one:
+
+- Verify signatures against the provider's required raw request body.
+- Validate callback state, redirect URI, and OAuth scopes.
+- Enforce replay protection and idempotency.
+- Persist event IDs and process retries safely.
+- Authorize every resulting database operation.
+- Keep provider credentials server-side and redact them from logs.
+
+### Logging and secrets
+
+Never log environment objects, access tokens, refresh tokens, cookies, authorization headers, OAuth codes, webhook signatures, payment data, or raw secret-bearing provider payloads. Log safe event identifiers and sanitized error categories instead.
+
+## Integration roadmap
+
+The following are planned integration points, not claims of completed functionality:
+
+- Arcjet bot detection and rate limiting
+- Google sign-in through Supabase Auth
+- Stripe checkout and signed webhooks
+- Shopify OAuth and signed webhooks
+- A constrained Groq-powered support assistant
+
+Each integration should be implemented as an isolated server-side module with explicit configuration, authorization, validation, safe logging, and tests before it is advertised as ready.
 
 ## Repository topics
 
-security, secure, saas, saas-boilerplate, full-stack-boilerplate, security-first, secure-by-default, nextjs, typescript, supabase, authentication, authorization, google-oauth, cloudflare-turnstile, captcha, arcjet, bot-protection, rate-limiting, webhook-security, stripe-integration, shopify-integration, api-security, content-security-policy, csp, csrf-protection, input-validation, secure-saas-starter, startup-boilerplate, indie-hackers, production-ready
+`security` · `secure` · `cybersecurity` · `saas` · `saas-boilerplate` · `full-stack-boilerplate` · `security-first` · `nextjs` · `typescript` · `supabase` · `authentication` · `authorization` · `cloudflare-turnstile` · `captcha` · `bot-protection` · `rate-limiting` · `api-security` · `webhook-security` · `stripe-integration` · `shopify-integration`
 
-## Status
+## Project status
 
-This is a starter foundation, not a certification or a claim that every planned integration is production-ready. Run the full test suite and review the generated security configuration for your deployment domains before handling real users or payments.
+This repository is a starter foundation under active development. It is not a security certification, and it does not claim that the planned integrations are production-ready. Review the code, configure your own provider credentials, add application-specific authorization and tests, and run a security review before handling real users, payments, or sensitive data.
 
+## License
 
-## Cybersecurity philosophy
-
-> In cybersecurity, the goal is to make the attack more expensive than the reward.
-
-SecureStack is built around this principle: reduce the attack surface, make abuse costly, limit the blast radius, and ensure sensitive actions require server-side verification and explicit authorization. No single control guarantees security; layered defenses, safe defaults, monitoring, and continuous testing work together to raise the cost of attacking the system.
+No license has been added yet. Until a license is chosen and committed, the repository should not be treated as granting general permission to reuse, modify, or redistribute its code.
