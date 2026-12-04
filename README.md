@@ -136,7 +136,7 @@ Each integration should be implemented as an isolated server-side module with ex
 
 ## Repository topics
 
-`security` · `secure` · `cybersecurity` · `saas` · `saas-boilerplate` · `full-stack-boilerplate` · `security-first` · `nextjs` · `typescript` · `supabase` · `authentication` · `authorization` · `cloudflare-turnstile` · `captcha` · `bot-protection` · `rate-limiting` · `api-security` · `webhook-security` · `stripe-integration` · `shopify-integration`
+`security` · `cybersecurity` · `secure` · `saas` · `saas-boilerplate` · `full-stack-boilerplate` · `nextjs` · `nextjs-starter` · `typescript` · `supabase` · `postgresql` · `authentication` · `authorization` · `captcha` · `cloudflare-turnstile` · `bot-protection` · `rate-limiting` · `api-security` · `security-headers` · `indie-hackers`
 
 ## Project status
 
