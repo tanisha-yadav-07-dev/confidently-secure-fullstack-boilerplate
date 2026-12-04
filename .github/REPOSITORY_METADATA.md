@@ -2,7 +2,7 @@
 
 ## Short description
 
-Security-first Next.js + Supabase SaaS boilerplate built on one principle: make attacks cost more than the reward. Includes secure sessions, CSP, RLS foundations, and server-verified Cloudflare Turnstile.
+Security-first Next.js + Supabase SaaS boilerplate. In cybersecurity, the goal is to make the attack more expensive than the reward. Includes secure sessions, CSP, RLS, and server-verified Cloudflare Turnstile.
 
 ## Topics
 
