@@ -8,7 +8,16 @@ coverage/
 .env.*
 !.env.example
 *.log
+*.tsbuildinfo
 .DS_Store
 .vercel/
 .turbo/
-*.tsbuildinfo
+
+# Private keys and local credentials
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials.json
+service-account*.json
