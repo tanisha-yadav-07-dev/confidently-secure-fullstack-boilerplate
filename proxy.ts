@@ -70,12 +70,11 @@ export async function proxy(request: NextRequest) {
         setAll(cookiesToSet) {
           for (const { name, value, options } of cookiesToSet) {
             request.cookies.set(name, value);
-            response.cookies.set(name, value, options);
           }
 
           requestHeaders.set(
             "cookie",
-            request.cookies.getAll().map(({ name, value }) => `${name}=${value}`).join("; ")
+            request.cookies.toString()
           );
 
           response = NextResponse.next({
