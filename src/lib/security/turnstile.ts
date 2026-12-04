@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getServerSecret } from "@/lib/env";
+import { getServerSecret } from "@/lib/server-env";
 
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const MAX_TOKEN_LENGTH = 2048;
