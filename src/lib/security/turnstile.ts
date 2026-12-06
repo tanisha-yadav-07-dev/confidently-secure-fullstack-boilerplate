@@ -4,11 +4,13 @@ import { getServerSecret } from "@/lib/server-env";
 
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const MAX_TOKEN_LENGTH = 2048;
+const MAX_HOSTNAME_LENGTH = 253;
+const MAX_ACTION_LENGTH = 32;
 
 type TurnstileResponse = {
-  success: boolean;
-  hostname?: string;
-  action?: string;
+  success?: unknown;
+  hostname?: unknown;
+  action?: unknown;
 };
 
 type VerifyTurnstileInput = {
@@ -19,15 +21,11 @@ type VerifyTurnstileInput = {
 };
 
 /**
- * Verify a Turnstile token on the server.
+ * Verify a Turnstile token on the server before performing a protected
+ * operation. Siteverify enforces token expiry and single-use redemption.
  *
- * Hostname and action are mandatory so a valid token from another site or
- * application flow cannot be accepted accidentally. Pass remoteIp only when
- * it comes from a trusted platform proxy, never directly from an arbitrary
- * client-supplied header.
- *
- * Returns false for invalid tokens, provider errors, malformed responses,
- * and network timeouts. Never logs tokens or provider response bodies.
+ * remoteIp must only come from a trusted platform proxy. Never accept it
+ * directly from a client-controlled header.
  */
 export async function verifyTurnstileToken(
   input: VerifyTurnstileInput
@@ -36,14 +34,27 @@ export async function verifyTurnstileToken(
     typeof input.token !== "string" ||
     input.token.length === 0 ||
     input.token.length > MAX_TOKEN_LENGTH ||
-    !input.expectedHostname ||
-    !input.expectedAction
+    input.token.trim() !== input.token ||
+    typeof input.expectedHostname !== "string" ||
+    input.expectedHostname.length === 0 ||
+    input.expectedHostname.length > MAX_HOSTNAME_LENGTH ||
+    typeof input.expectedAction !== "string" ||
+    input.expectedAction.length === 0 ||
+    input.expectedAction.length > MAX_ACTION_LENGTH ||
+    (input.remoteIp !== undefined && input.remoteIp.length > 64)
   ) {
     return false;
   }
 
+  let secret: string;
+  try {
+    secret = getServerSecret("TURNSTILE_SECRET_KEY");
+  } catch {
+    return false;
+  }
+
   const body = new URLSearchParams({
-    secret: getServerSecret("TURNSTILE_SECRET_KEY"),
+    secret,
     response: input.token
   });
 
@@ -54,27 +65,25 @@ export async function verifyTurnstileToken(
   try {
     const response = await fetch(VERIFY_URL, {
       method: "POST",
-      headers: {
-        "content-type": "application/x-www-form-urlencoded"
-      },
+      headers: { "content-type": "application/x-www-form-urlencoded" },
       body,
       cache: "no-store",
       signal: AbortSignal.timeout(5000)
     });
 
-    if (!response.ok) {
-      return false;
-    }
+    if (!response.ok) return false;
 
-    const result = (await response.json()) as TurnstileResponse;
+    const result: unknown = await response.json();
+    if (!result || typeof result !== "object") return false;
 
+    const verified = result as TurnstileResponse;
     return (
-      result.success === true &&
-      result.hostname === input.expectedHostname &&
-      result.action === input.expectedAction
+      verified.success === true &&
+      verified.hostname === input.expectedHostname &&
+      verified.action === input.expectedAction
     );
   } catch {
-    // Fail closed. Do not expose provider/network errors to callers or logs.
+    // Fail closed. Never log the token, secret, or provider response body.
     return false;
   }
 }
