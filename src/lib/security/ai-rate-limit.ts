@@ -4,28 +4,37 @@ import arcjet, { fixedWindow, tokenBucket } from "@arcjet/next";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSecret } from "@/lib/server-env";
 
-let aiRateLimiter: ReturnType<typeof arcjet> | undefined;
+let perUserLimiter: ReturnType<typeof arcjet> | undefined;
+let perIpLimiter: ReturnType<typeof arcjet> | undefined;
 
-function getAiRateLimiter() {
-  aiRateLimiter ??= arcjet({
+function getPerUserLimiter() {
+  perUserLimiter ??= arcjet({
     key: getServerSecret("ARCJET_KEY"),
+    characteristics: ["userId"],
     rules: [
       tokenBucket({
         mode: "LIVE",
-        characteristics: ["userId"],
         refillRate: 1,
         interval: 6,
         capacity: 10
-      }),
+      })
+    ]
+  });
+  return perUserLimiter;
+}
+
+function getPerIpLimiter() {
+  perIpLimiter ??= arcjet({
+    key: getServerSecret("ARCJET_KEY"),
+    rules: [
       fixedWindow({
         mode: "LIVE",
-        characteristics: ["ip.src"],
         window: "1m",
         max: 60
       })
     ]
   });
-  return aiRateLimiter;
+  return perIpLimiter;
 }
 
 /**
@@ -49,19 +58,37 @@ export async function protectAiRequest(
   }
 
   try {
-    const decision = await getAiRateLimiter().protect(request, {
+    // Keep the authenticated identity bucket separate from the IP bucket.
+    // This prevents an IP rule from accidentally being keyed by userId.
+    const userDecision = await getPerUserLimiter().protect(request, {
       userId: verifiedUserId,
       requested: 1
     });
 
-    if (decision.conclusion === "ERROR") {
+    if (userDecision.conclusion === "ERROR") {
       return NextResponse.json(
         { error: "Security verification is temporarily unavailable." },
         { status: 503, headers: { "Cache-Control": "no-store" } }
       );
     }
 
-    if (decision.isDenied()) {
+    if (userDecision.isDenied()) {
+      return NextResponse.json(
+        { error: "Request limit reached. Please try again later." },
+        { status: 429, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const ipDecision = await getPerIpLimiter().protect(request);
+
+    if (ipDecision.conclusion === "ERROR") {
+      return NextResponse.json(
+        { error: "Security verification is temporarily unavailable." },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    if (ipDecision.isDenied()) {
       return NextResponse.json(
         { error: "Request limit reached. Please try again later." },
         { status: 429, headers: { "Cache-Control": "no-store" } }
