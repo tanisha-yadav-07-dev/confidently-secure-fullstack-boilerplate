@@ -20,7 +20,7 @@ Our approach is to reduce the attack surface, raise the cost of abuse, limit the
 - **Security headers and CSP** — per-request nonce-based Content Security Policy and baseline browser protections.
 - **Cloudflare Turnstile verification helper** — server-side Siteverify, expected hostname/action checks, five-minute expiry and single-use token validation; fails closed.
 - **Arcjet request protection** — Shield WAF, per-IP rate limiting, and detected-bot blocking on API endpoints at the Next.js proxy boundary.
-- **Arcjet AI prompt guard** — reusable fail-closed prompt-injection screening for untrusted user messages and retrieved content before model context.
+- **Arcjet AI prompt guard** — reusable fail-closed prompt-injection screening for untrusted user messages and public retrieved content before model context. Confidential records must not be sent to the remote detector.
 - **Database security baseline** — profile ownership policies, row-level security, and a non-exposed schema for webhook receipts.
 - **Environment validation** — public configuration is separated from server-only secrets.
 - **CI workflow** — lint, TypeScript validation, and a production build.
@@ -39,7 +39,7 @@ Our approach is to reduce the attack surface, raise the cost of abuse, limit the
 
 ### Requirements
 
-- Node.js 22 or newer
+- Node.js 22.21.0 or newer
 - npm
 - A Supabase project
 
