@@ -45,7 +45,6 @@ function createApiClient() {
 export async function protectIncomingRequest(
   request: NextRequest
 ): Promise<NextResponse | null> {
-  let client;
   try {
     if (!process.env.ARCJET_KEY) {
       // Do not silently run an unprotected production deployment.
