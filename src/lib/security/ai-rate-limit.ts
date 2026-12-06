@@ -10,19 +10,19 @@ function getAiRateLimiter() {
   aiRateLimiter ??= arcjet({
     key: getServerSecret("ARCJET_KEY"),
     rules: [
-    tokenBucket({
-      mode: "LIVE",
-      characteristics: ["userId"],
-      refillRate: 1,
-      interval: 6,
-      capacity: 10
-    }),
-    fixedWindow({
-      mode: "LIVE",
-      characteristics: ["ip.src"],
-      window: "1m",
-      max: 60
-    })
+      tokenBucket({
+        mode: "LIVE",
+        characteristics: ["userId"],
+        refillRate: 1,
+        interval: 6,
+        capacity: 10
+      }),
+      fixedWindow({
+        mode: "LIVE",
+        characteristics: ["ip.src"],
+        window: "1m",
+        max: 60
+      })
     ]
   });
   return aiRateLimiter;
