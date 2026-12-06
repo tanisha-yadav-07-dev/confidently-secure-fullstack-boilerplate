@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { connection } from "next/server";
+import Script from "next/script";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,7 +15,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <Script id="arcjet-signals" src="https://signals-cdn.arcjet.com/aj-sig.js" strategy="beforeInteractive" />
+        {children}
+      </body>
     </html>
   );
 }
