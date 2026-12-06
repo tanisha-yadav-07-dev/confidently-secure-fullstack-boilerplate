@@ -59,15 +59,14 @@ export async function protectIncomingRequest(
     }
 
     const isApiRequest = request.nextUrl.pathname.startsWith("/api/");
-    client = isApiRequest ? createApiClient() : createBaseClient();
+    const client = isApiRequest ? createApiClient() : createBaseClient();
 
     const decision = await client.protect(request);
 
     if (decision.isDenied()) {
       return NextResponse.json(
         { error: "Request blocked by security policy." },
-        { status: 403 },
-        { headers: { "Cache-Control": "no-store" } }
+        { status: 403, headers: { "Cache-Control": "no-store" } }
       );
     }
 
