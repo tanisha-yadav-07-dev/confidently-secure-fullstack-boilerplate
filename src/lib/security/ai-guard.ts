@@ -5,9 +5,11 @@ import { getServerSecret } from "@/lib/server-env";
 
 const MAX_UNTRUSTED_TEXT_LENGTH = 12_000;
 
-const arcjetGuard = launchArcjet({
-  key: getServerSecret("ARCJET_KEY")
-});
+function createArcjetGuard() {
+  return launchArcjet({
+    key: getServerSecret("ARCJET_KEY")
+  });
+}
 
 const promptInjectionRule = detectPromptInjection();
 
@@ -34,7 +36,7 @@ export async function assertUntrustedTextIsSafe(
     throw new Error("UNTRUSTED_CONTENT_REJECTED");
   }
 
-  const decision = await arcjetGuard.guard({
+  const decision = await createArcjetGuard().guard({
     label,
     rules: [promptInjectionRule(text)]
   });
