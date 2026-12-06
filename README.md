@@ -18,7 +18,9 @@ Our approach is to reduce the attack surface, raise the cost of abuse, limit the
 - **Supabase SSR authentication clients** — browser and server clients with cookie-based sessions.
 - **Session refresh proxy** — uses the Next.js 16 `proxy.ts` convention.
 - **Security headers and CSP** — per-request nonce-based Content Security Policy and baseline browser protections.
-- **Turnstile verification helper** — server-side Siteverify call; requires the expected hostname and action and fails closed.
+- **Cloudflare Turnstile verification helper** — server-side Siteverify, expected hostname/action checks, five-minute expiry and single-use token validation; fails closed.
+- **Arcjet request protection** — Shield WAF, per-IP rate limiting, and detected-bot blocking on API endpoints at the Next.js proxy boundary.
+- **Arcjet AI prompt guard** — reusable fail-closed prompt-injection screening for untrusted user messages and retrieved content before model context.
 - **Database security baseline** — profile ownership policies, row-level security, and a non-exposed schema for webhook receipts.
 - **Environment validation** — public configuration is separated from server-only secrets.
 - **CI workflow** — lint, TypeScript validation, and a production build.
@@ -30,6 +32,8 @@ Our approach is to reduce the attack surface, raise the cost of abuse, limit the
 - TypeScript
 - Supabase Auth and PostgreSQL
 - Cloudflare Turnstile (server verification helper)
+- Arcjet Next.js SDK (Shield, bot detection, rate limiting)
+- Arcjet Guard (AI prompt-injection screening)
 
 ## Quick start
 
@@ -53,6 +57,8 @@ Add the Supabase project URL and publishable key to `.env.local`:
 ```dotenv
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+ARCJET_KEY=YOUR_ARCJET_KEY
+TURNSTILE_SECRET_KEY=YOUR_TURNSTILE_SECRET_KEY
 ```
 
 Then run:
@@ -84,6 +90,7 @@ The CI workflow currently installs from `package.json`. Generate and commit `pac
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | Public |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key | Public |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Siteverify secret | Server only |
+| `ARCJET_KEY` | Arcjet site key for request and AI guard protection | Server only |
 
 Never place service-role keys, OAuth client secrets, payment secrets, webhook signing secrets, or private API keys in a `NEXT_PUBLIC_*` variable.
 
@@ -105,7 +112,9 @@ A valid session identifies a user; it does not grant access to every resource. E
 
 Turnstile must be verified server-side. The supplied helper checks success, hostname, and action. A production form must call it before performing the protected operation and must not treat a browser-side callback or boolean as proof of verification.
 
-Add rate limiting and abuse monitoring at the server/API boundary before exposing expensive or sensitive operations.
+Arcjet is wired into `proxy.ts`: Shield and a 120-request-per-minute fixed-window limit cover dynamic requests; detected bots are denied on `/api/*`. Configure `ARCJET_KEY` in every Vercel environment. In production, missing configuration or an Arcjet check error returns 503 rather than silently bypassing the check. These request controls do not replace authentication, tenant authorization, RLS, or per-user quotas on costly AI actions.
+
+Turnstile tokens are time-limited and single-use at Cloudflare Siteverify. The helper rejects invalid tokens, hostname/action mismatches, provider failures, and timeouts. A form or server action is not protected until it explicitly calls this helper before its mutation; never accept a client-supplied `captchaVerified` flag.
 
 ### Webhooks and integrations
 
@@ -124,13 +133,11 @@ Never log environment objects, access tokens, refresh tokens, cookies, authoriza
 
 ## Integration roadmap
 
-The following are planned integration points, not claims of completed functionality:
-
-- Arcjet bot detection and rate limiting
+The following remain planned integration points, not claims of completed functionality:
 - Google sign-in through Supabase Auth
 - Stripe checkout and signed webhooks
 - Shopify OAuth and signed webhooks
-- A constrained Groq-powered support assistant
+- A constrained Groq-powered support assistant (the Arcjet AI screening helper exists, but there is not yet an AI route or model/tool implementation to wire it into)
 
 Each integration should be implemented as an isolated server-side module with explicit configuration, authorization, validation, safe logging, and tests before it is advertised as ready.
 
