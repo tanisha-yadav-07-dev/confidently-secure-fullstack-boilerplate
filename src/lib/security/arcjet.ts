@@ -27,7 +27,7 @@ function createApiClient() {
       ...baseRules,
       detectBot({
         mode: "LIVE",
-        allow: []
+        allow: ["CATEGORY:WEBHOOK"]
       })
     ]
   });
