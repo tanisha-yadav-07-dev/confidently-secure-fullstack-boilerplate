@@ -54,6 +54,13 @@ export async function protectAiRequest(
       requested: 1
     });
 
+    if (decision.conclusion === "ERROR") {
+      return NextResponse.json(
+        { error: "Security verification is temporarily unavailable." },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     if (decision.isDenied()) {
       return NextResponse.json(
         { error: "Request limit reached. Please try again later." },
