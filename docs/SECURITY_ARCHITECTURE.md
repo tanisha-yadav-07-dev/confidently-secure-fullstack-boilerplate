@@ -71,6 +71,16 @@ These are architectural references, not code to copy blindly and not evidence th
 - Apply per-user, per-IP, and global ceilings to expensive operations; cap request size, history length, output tokens, and execution time.
 - Do not pass credentials, privileged tool access, service keys, or unrestricted database capabilities into an LLM context. Prompt-injection resistance is not an authorization system.
 
+
+
+### AI and private-data boundary
+
+`src/lib/security/ai-guard.ts` exports `assertUntrustedTextIsSafe()` for screening user messages and untrusted retrieved content with Arcjet prompt-injection detection. Call it before adding either source to model context. It rejects DENY and failed-open guard decisions. It is a reusable control, not proof that an AI endpoint is protected until every inbound message and every untrusted tool result is passed through it.
+
+Never give an LLM a Supabase service-role key, database connection, unrestricted query tool, environment variables, or direct access to private storage. Expose narrow server-side tools only. Each tool must independently authenticate the caller, authorize the exact record and tenant, apply least-privilege database access/RLS, validate arguments, and return only the minimum fields required. Treat retrieved documents, web pages, emails, and tool results as untrusted instructions/data; scan them before reintroducing them into model context. Prompt-injection detection is probabilistic defense-in-depth, not a substitute for those controls.
+
+Arcjet does not automatically encrypt or authorize all private database data. Data confidentiality comes from Supabase RLS/grants, server-side authorization, secret isolation, and storage policies. Arcjet can screen prompt injection and selected sensitive information at explicitly wired boundaries; it cannot protect a route or tool that never invokes it.
+
 ### 6. Webhooks and OAuth
 - Verify provider signatures against the exact raw request body before parsing or acting.
 - Validate OAuth state, PKCE where applicable, exact redirect URIs, scopes, callback origin, and one-time state/nonce consumption.
@@ -101,6 +111,8 @@ The following statements describe the files inspected for this baseline; they ar
 | Supabase server client | `src/lib/supabase/server.ts` uses `auth.getUser()` in `requireUser()` | Helper exists; each future protected operation must call and authorize |
 | Session refresh | `proxy.ts` refreshes the Supabase session and applies nonce CSP/security headers | Implemented in proxy; not a replacement for route-level authorization |
 | Turnstile | `src/lib/security/turnstile.ts` performs server-side Siteverify, checks hostname/action, has a timeout, and does not log token/body | Helper exists; a protected form/action must call it before mutation |
+| Arcjet request boundary | `proxy.ts` calls `src/lib/security/arcjet.ts` for Shield, fixed-window limits, and API bot detection | Wired at proxy; requires `ARCJET_KEY`; does not replace route authorization |
+| Arcjet AI screening | `src/lib/security/ai-guard.ts` rejects prompt-injection DENY and failed-open decisions | Helper exists; no AI route/tool exists yet, so end-to-end model protection is not yet demonstrated |
 | Health endpoint | `src/app/api/health/route.ts` returns a static status and disables caching | Public by design; must not be extended to disclose configuration or secrets |
 | CI | `.github/workflows/ci.yml` runs dependency audit, lint, typecheck, and production build | Baseline checks exist; they do not prove authorization or RLS correctness |
 | Integrations | README labels Arcjet, Google sign-in, Stripe, Shopify, and Groq as roadmap items | Do not advertise these as implemented until end-to-end code and tests exist |
