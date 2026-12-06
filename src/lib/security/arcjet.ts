@@ -83,12 +83,19 @@ export async function protectIncomingRequest(
     // no crawler gets a bypass merely by claiming a trusted User-Agent.
     if (
       decision.results.some(isSpoofedBot) ||
-      decision.results.some(isMissingUserAgent) ||
-      decision.isDenied()
+      decision.results.some(isMissingUserAgent)
     ) {
       return NextResponse.json(
         { error: "Request blocked by security policy." },
         { status: 403, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    if (decision.isDenied()) {
+      const status = decision.reason.isRateLimit() ? 429 : 403;
+      return NextResponse.json(
+        { error: status === 429 ? "Request limit reached." : "Request blocked by security policy." },
+        { status, headers: { "Cache-Control": "no-store" } }
       );
     }
 
