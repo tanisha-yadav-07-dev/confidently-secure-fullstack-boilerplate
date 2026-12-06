@@ -2,7 +2,9 @@
   "name": "securestack-starter",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=22.0.0" },
+  "engines": {
+    "node": ">=22.21.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,6 +13,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@arcjet/guard": "1.16.0",
+    "@arcjet/inspect": "1.14.1",
+    "@arcjet/next": "1.14.1",
     "@supabase/ssr": "0.7.0",
     "@supabase/supabase-js": "2.120.0",
     "next": "16.5.0",

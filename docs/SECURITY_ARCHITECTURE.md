@@ -66,16 +66,27 @@ These are architectural references, not code to copy blindly and not evidence th
 - Rotate any credential suspected of exposure; deleting a secret from the latest commit does not erase it from Git history.
 
 ### 5. CAPTCHA, abuse limits, and AI features
+
+Arcjet advanced signals are loaded from the root layout and evaluated through the `aj_signals` cookie. The proxy requires that cookie on non-read mutations and denies all detected bot categories on APIs and mutations. Public page views receive Shield and the coarse IP ceiling without running bot detection, keeping advanced-signal evaluation focused on sensitive entry points and controlling usage costs. This raises the cost of headless/browser automation but is not proof of a human or a substitute for authentication. `isSpoofedBot` is explicitly inspected; it is most meaningful when a bot allowlist is configured, and Arcjet documents spoofed-bot verification as unavailable on Free plans. Therefore this starter does not allowlist crawlers by default. Only add a crawler allowlist after confirming plan support and retaining the explicit spoofed-bot check. The separate AI token bucket helper is not active until an AI route calls it with a Supabase-verified user ID.
 - CAPTCHA is an abuse signal, not user identity or authorization. Verify the token server-side, check success plus expected hostname/action, enforce expiry/single-use semantics, and fail closed on timeout/provider errors.
 - Rate-limit at the server boundary using trusted identity and a carefully derived client network identity. Do not trust arbitrary forwarded headers.
 - Apply per-user, per-IP, and global ceilings to expensive operations; cap request size, history length, output tokens, and execution time.
 - Do not pass credentials, privileged tool access, service keys, or unrestricted database capabilities into an LLM context. Prompt-injection resistance is not an authorization system.
 
+
+### AI and private-data boundary
+
+`src/lib/security/ai-guard.ts` exports `assertUntrustedTextIsSafe()` for screening user messages and public/untrusted retrieved content with Arcjet prompt-injection detection. Call it before adding those sources to model context. It rejects DENY and failed-open guard decisions. The text explicitly supplied to Arcjet Guard is sent to Arcjet for analysis; never pass private database rows, customer records, credentials, or confidential documents to this remote detector. This is a reusable control, not proof that an AI endpoint is protected until wired into every inbound message and relevant public-content path.
+
+Never give an LLM a Supabase service-role key, database connection, unrestricted query tool, environment variables, or direct access to private storage. Expose narrow server-side tools only. Each tool must independently authenticate the caller, authorize the exact record and tenant, apply least-privilege database access/RLS, validate arguments, and return only the minimum fields required. Treat retrieved documents, web pages, emails, and tool results as untrusted instructions/data. Screen public/untrusted content before reintroducing it into model context; for confidential records, keep the data inside the trusted application boundary and rely on strict tool authorization, schema validation, least-privilege queries, and output minimization rather than sending it to a remote text detector. Prompt-injection detection is probabilistic defense-in-depth, not a substitute for those controls.
+
+Arcjet does not automatically encrypt or authorize all private database data. Data confidentiality comes from Supabase RLS/grants, server-side authorization, secret isolation, and storage policies. Arcjet can screen prompt injection and selected sensitive information at explicitly wired boundaries; it cannot protect a route or tool that never invokes it.
+
 ### 6. Webhooks and OAuth
 - Verify provider signatures against the exact raw request body before parsing or acting.
 - Validate OAuth state, PKCE where applicable, exact redirect URIs, scopes, callback origin, and one-time state/nonce consumption.
 - Enforce replay protection, idempotency, event deduplication, payload size limits, and strict topic/event allowlists.
-- A valid webhook signature proves provider origin, not that every resulting business operation is authorized.
+- A valid webhook signature proves provider origin, not that every resulting business operation is authorized. The current proxy requires the Arcjet `aj_signals` cookie for all non-read mutations. If a future server-to-server webhook is added, give it a narrowly matched route-specific Arcjet policy only after implementing raw-body signature verification, replay protection, and idempotency; do not create a broad webhook bot allowlist.
 - Keep provider tokens server-side and encrypt them at rest.
 
 ### 7. Logging and error handling
@@ -101,6 +112,9 @@ The following statements describe the files inspected for this baseline; they ar
 | Supabase server client | `src/lib/supabase/server.ts` uses `auth.getUser()` in `requireUser()` | Helper exists; each future protected operation must call and authorize |
 | Session refresh | `proxy.ts` refreshes the Supabase session and applies nonce CSP/security headers | Implemented in proxy; not a replacement for route-level authorization |
 | Turnstile | `src/lib/security/turnstile.ts` performs server-side Siteverify, checks hostname/action, has a timeout, and does not log token/body | Helper exists; a protected form/action must call it before mutation |
+| Arcjet request boundary | `proxy.ts` calls `src/lib/security/arcjet.ts` for Shield, per-IP limits, deny-by-default bot detection on APIs and mutations, explicit spoofed-bot and missing-User-Agent inspection, and an `aj_signals` filter on mutations | Wired at proxy; requires `ARCJET_KEY`; browser telemetry and CSP are configured; no crawler allowlist is enabled; does not replace route authorization |
+| Per-user AI quota | `src/lib/security/ai-rate-limit.ts` uses a token bucket keyed by verified `userId` plus a separate IP ceiling | Reusable helper only; must be called by every future AI Route Handler after `auth.getUser()` |
+| Arcjet AI screening | `src/lib/security/ai-guard.ts` rejects prompt-injection DENY and failed-open decisions | Helper exists; no AI route/tool exists yet, so end-to-end model protection is not yet demonstrated |
 | Health endpoint | `src/app/api/health/route.ts` returns a static status and disables caching | Public by design; must not be extended to disclose configuration or secrets |
 | CI | `.github/workflows/ci.yml` runs dependency audit, lint, typecheck, and production build | Baseline checks exist; they do not prove authorization or RLS correctness |
 | Integrations | README labels Arcjet, Google sign-in, Stripe, Shopify, and Groq as roadmap items | Do not advertise these as implemented until end-to-end code and tests exist |

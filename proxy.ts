@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { protectIncomingRequest } from "@/lib/security/arcjet";
 
 function buildCsp(nonce: string) {
   const isDev = process.env.NODE_ENV !== "production";
@@ -15,12 +16,12 @@ function buildCsp(nonce: string) {
 
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com https://signals-cdn.arcjet.com 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' 'nonce-${nonce}'`,
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    `connect-src 'self' ${supabaseOrigin} https://challenges.cloudflare.com`,
-    "frame-src https://challenges.cloudflare.com",
+    `connect-src 'self' ${supabaseOrigin} https://challenges.cloudflare.com https://signals-cdn.arcjet.com https://signals.arcjet.com`,
+    "frame-src https://challenges.cloudflare.com https://signals-cdn.arcjet.com",
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -56,6 +57,13 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
 
+  // Protect every dynamic request, including API reads, mutations, and
+  // Server Action POSTs. This is abuse protection, not authorization.
+  const arcjetDenial = await protectIncomingRequest(request);
+  if (arcjetDenial) {
+    return applySecurityHeaders(arcjetDenial, csp);
+  }
+
   let response = NextResponse.next({
     request: { headers: requestHeaders }
   });
@@ -72,16 +80,12 @@ export async function proxy(request: NextRequest) {
             request.cookies.set(name, value);
           }
 
-          requestHeaders.set(
-            "cookie",
-            request.cookies.toString()
-          );
+          requestHeaders.set("cookie", request.cookies.toString());
 
           response = NextResponse.next({
             request: { headers: requestHeaders }
           });
 
-          // Re-apply refreshed auth cookies to the response after recreating it.
           for (const { name, value, options } of cookiesToSet) {
             response.cookies.set(name, value, options);
           }
@@ -89,8 +93,8 @@ export async function proxy(request: NextRequest) {
       }
     });
 
-    // Refreshes/validates the session cookie. Protected handlers must still
-    // call auth.getUser() and enforce resource-level authorization themselves.
+    // Refreshes the session cookie. Protected handlers must still call
+    // auth.getUser() and enforce resource-level authorization themselves.
     await supabase.auth.getUser();
   }
 
