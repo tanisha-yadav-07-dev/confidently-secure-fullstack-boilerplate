@@ -19,7 +19,7 @@ function getPublicClient() {
     key: getServerSecret("ARCJET_KEY"),
     rules: [
       ...baseRules,
-      detectBot({ mode: "LIVE", allow: ["CATEGORY:SEARCH_ENGINE"] })
+      detectBot({ mode: "LIVE", allow: [] })
     ]
   });
   return publicClient;
@@ -79,7 +79,8 @@ export async function protectIncomingRequest(
 
     const decision = await client.protect(request);
 
-    // The public-page search-engine allowlist must never trust a spoofed claim.
+    // Inspect spoofing explicitly. Bot allowlists remain empty by default, so
+    // no crawler gets a bypass merely by claiming a trusted User-Agent.
     if (
       decision.results.some(isSpoofedBot) ||
       decision.results.some(isMissingUserAgent) ||
