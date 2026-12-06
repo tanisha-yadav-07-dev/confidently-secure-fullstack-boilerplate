@@ -1,5 +1,10 @@
 -- SecureStack baseline schema.
 -- No client-controlled role column, no public admin account, and no SECURITY DEFINER functions.
+
+-- Create and lock down the private schema before defining objects inside it.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text check (char_length(display_name) <= 80),
@@ -34,12 +39,12 @@ create or replace function private.set_updated_at()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   new.updated_at = pg_catalog.now();
   return new;
 end;
-$;
+$$;
 
 revoke all on function private.set_updated_at() from public, anon, authenticated;
 
@@ -47,12 +52,7 @@ create trigger profiles_set_updated_at
 before update on public.profiles
 for each row execute function private.set_updated_at();
 
--- Do not trust user_metadata for roles or authorization.
--- Add product-specific tables only with explicit ownership/membership RLS.
 -- Keep webhook receipts and integration credentials in a non-exposed schema.
-create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
-
 create table if not exists private.webhook_receipts (
   provider text not null check (provider in ('stripe', 'shopify')),
   event_id text not null,
