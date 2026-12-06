@@ -41,7 +41,8 @@ function getApiClient() {
 /**
  * Apply Arcjet to every dynamic request at the Next.js proxy boundary.
  * Shield and a per-IP fixed-window ceiling cover all dynamic traffic.
- * Detected automated clients are additionally denied on API endpoints.
+ * Detected automated clients are additionally denied on API endpoints and
+ * non-read mutations, including Server Action POSTs.
  *
  * This is defense-in-depth abuse filtering. It does not authenticate a
  * caller, authorize a record, replace Supabase RLS, or secure direct database
