@@ -33,7 +33,7 @@ Our approach is to reduce the attack surface, raise the cost of abuse, limit the
 - Supabase Auth and PostgreSQL
 - Cloudflare Turnstile (server verification helper)
 - Arcjet Next.js SDK (Shield, bot detection, rate limiting)
-- Arcjet Guard (AI prompt-injection screening)
+- Arcjet Guard (AI prompt-injection screening; explicitly supplied text is sent to Arcjet for analysis, so do not submit confidential database content)
 
 ## Quick start
 
@@ -110,11 +110,11 @@ A valid session identifies a user; it does not grant access to every resource. E
 
 ### Bot and abuse protection
 
-Turnstile must be verified server-side. The supplied helper checks success, hostname, and action. A production form must call it before performing the protected operation and must not treat a browser-side callback or boolean as proof of verification.
+Turnstile must be verified server-side. The supplied helper checks success, hostname, and action. A production form must call it before performing the protected operation and must not treat a browser-side callback or boolean as proof of verification. The current starter has the verifier but no signup/login form wired to it yet.
 
 Arcjet is wired into `proxy.ts`: Shield and a 120-request-per-minute fixed-window limit cover dynamic requests; detected bots are denied on `/api/*`. Configure `ARCJET_KEY` in every Vercel environment. In production, missing configuration or an Arcjet check error returns 503 rather than silently bypassing the check. These request controls do not replace authentication, tenant authorization, RLS, or per-user quotas on costly AI actions.
 
-Turnstile tokens are time-limited and single-use at Cloudflare Siteverify. The helper rejects invalid tokens, hostname/action mismatches, provider failures, and timeouts. A form or server action is not protected until it explicitly calls this helper before its mutation; never accept a client-supplied `captchaVerified` flag.
+Turnstile tokens are time-limited and single-use at Cloudflare Siteverify. The helper rejects invalid tokens, hostname/action mismatches, provider failures, and timeouts. A form or server action is not protected until it explicitly calls this helper before its mutation; never accept a client-supplied `captchaVerified` flag. Configure the Cloudflare widget in **Managed** mode and restrict its allowed hostnames in Cloudflare. The widget must be added to each relevant form; that UI and its server mutation are not present in this starter yet.
 
 ### Webhooks and integrations
 
