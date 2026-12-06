@@ -4,9 +4,12 @@ import arcjet, { fixedWindow, tokenBucket } from "@arcjet/next";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSecret } from "@/lib/server-env";
 
-const aiRateLimiter = arcjet({
-  key: getServerSecret("ARCJET_KEY"),
-  rules: [
+let aiRateLimiter: ReturnType<typeof arcjet> | undefined;
+
+function getAiRateLimiter() {
+  aiRateLimiter ??= arcjet({
+    key: getServerSecret("ARCJET_KEY"),
+    rules: [
     tokenBucket({
       mode: "LIVE",
       characteristics: ["userId"],
@@ -20,8 +23,10 @@ const aiRateLimiter = arcjet({
       window: "1m",
       max: 60
     })
-  ]
-});
+    ]
+  });
+  return aiRateLimiter;
+}
 
 /**
  * Call inside every expensive AI Route Handler AFTER Supabase auth.getUser().
@@ -44,7 +49,7 @@ export async function protectAiRequest(
   }
 
   try {
-    const decision = await aiRateLimiter.protect(request, {
+    const decision = await getAiRateLimiter().protect(request, {
       userId: verifiedUserId,
       requested: 1
     });
