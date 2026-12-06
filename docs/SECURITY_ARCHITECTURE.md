@@ -84,7 +84,7 @@ Arcjet does not automatically encrypt or authorize all private database data. Da
 - Verify provider signatures against the exact raw request body before parsing or acting.
 - Validate OAuth state, PKCE where applicable, exact redirect URIs, scopes, callback origin, and one-time state/nonce consumption.
 - Enforce replay protection, idempotency, event deduplication, payload size limits, and strict topic/event allowlists.
-- A valid webhook signature proves provider origin, not that every resulting business operation is authorized.
+- A valid webhook signature proves provider origin, not that every resulting business operation is authorized. The current proxy requires the Arcjet `aj_signals` cookie for all non-read mutations. If a future server-to-server webhook is added, give it a narrowly matched route-specific Arcjet policy only after implementing raw-body signature verification, replay protection, and idempotency; do not create a broad webhook bot allowlist.
 - Keep provider tokens server-side and encrypt them at rest.
 
 ### 7. Logging and error handling
