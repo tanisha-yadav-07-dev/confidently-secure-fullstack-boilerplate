@@ -66,6 +66,8 @@ These are architectural references, not code to copy blindly and not evidence th
 - Rotate any credential suspected of exposure; deleting a secret from the latest commit does not erase it from Git history.
 
 ### 5. CAPTCHA, abuse limits, and AI features
+
+Arcjet advanced signals are loaded from the root layout and evaluated through the `aj_signals` cookie. The proxy requires that cookie on non-read mutations and denies all detected bot categories on public pages and APIs. This raises the cost of headless/browser automation but is not proof of a human or a substitute for authentication. `isSpoofedBot` is explicitly inspected; it is most meaningful when a bot allowlist is configured, and Arcjet documents spoofed-bot verification as unavailable on Free plans. Therefore this starter does not allowlist crawlers by default. Only add a crawler allowlist after confirming plan support and retaining the explicit spoofed-bot check. The separate AI token bucket helper is not active until an AI route calls it with a Supabase-verified user ID.
 - CAPTCHA is an abuse signal, not user identity or authorization. Verify the token server-side, check success plus expected hostname/action, enforce expiry/single-use semantics, and fail closed on timeout/provider errors.
 - Rate-limit at the server boundary using trusted identity and a carefully derived client network identity. Do not trust arbitrary forwarded headers.
 - Apply per-user, per-IP, and global ceilings to expensive operations; cap request size, history length, output tokens, and execution time.
