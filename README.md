@@ -19,7 +19,9 @@ Our approach is to reduce the attack surface, raise the cost of abuse, limit the
 - **Session refresh proxy** — uses the Next.js 16 `proxy.ts` convention.
 - **Security headers and CSP** — per-request nonce-based Content Security Policy and baseline browser protections.
 - **Cloudflare Turnstile verification helper** — server-side Siteverify, expected hostname/action checks, five-minute expiry and single-use token validation; fails closed.
-- **Arcjet request protection** — Shield WAF, per-IP rate limiting, and detected-bot blocking on API endpoints at the Next.js proxy boundary.
+- **Arcjet request protection** — Shield WAF, per-IP limits, public search-crawler allowlisting with spoofed-bot inspection, and deny-by-default bot checks on APIs and mutations.
+- **Arcjet advanced browser signals** — browser telemetry is loaded globally; browser mutations require the `aj_signals` cookie.
+- **Per-user AI quota helper** — token-bucket limits keyed by verified Supabase user ID plus a separate per-IP ceiling; must be called by each future AI route.
 - **Arcjet AI prompt guard** — reusable fail-closed prompt-injection screening for untrusted user messages and public retrieved content before model context. Confidential records must not be sent to the remote detector.
 - **Database security baseline** — profile ownership policies, row-level security, and a non-exposed schema for webhook receipts.
 - **Environment validation** — public configuration is separated from server-only secrets.
@@ -32,7 +34,8 @@ Our approach is to reduce the attack surface, raise the cost of abuse, limit the
 - TypeScript
 - Supabase Auth and PostgreSQL
 - Cloudflare Turnstile (server verification helper)
-- Arcjet Next.js SDK (Shield, bot detection, rate limiting)
+- Arcjet Next.js SDK (Shield, bot detection, advanced signals, filters, rate limiting)
+- Arcjet Inspect (spoofed-bot and missing-user-agent inspection)
 - Arcjet Guard (AI prompt-injection screening; explicitly supplied text is sent to Arcjet for analysis, so do not submit confidential database content)
 
 ## Quick start
@@ -112,7 +115,7 @@ A valid session identifies a user; it does not grant access to every resource. E
 
 Turnstile must be verified server-side. The supplied helper checks success, hostname, and action. A production form must call it before performing the protected operation and must not treat a browser-side callback or boolean as proof of verification. The current starter has the verifier but no signup/login form wired to it yet.
 
-Arcjet is wired into `proxy.ts`: Shield and a 120-request-per-minute fixed-window limit cover dynamic requests; detected bots are denied on `/api/*` and non-read mutations, including Server Action POSTs. Configure `ARCJET_KEY` in every Vercel environment. In production, missing configuration or an Arcjet check error returns 503 rather than silently bypassing the check. These request controls do not replace authentication, tenant authorization, RLS, or per-user quotas on costly AI actions.
+Arcjet is wired into `proxy.ts`: Shield and a 120-request-per-minute fixed-window limit cover dynamic requests. Public pages allow only the search-engine category and explicitly reject spoofed bot claims; APIs deny all detected bot categories; browser mutations also require Arcjet's `aj_signals` cookie. The Arcjet browser script is loaded in the root layout and the CSP permits the required Arcjet signal origins and WebAssembly execution. Configure `ARCJET_KEY` in every Vercel environment. In production, missing configuration or an Arcjet check error returns 503 rather than silently bypassing the check. These request controls do not replace authentication, tenant authorization, RLS, or per-user quotas on costly AI actions. `src/lib/security/ai-rate-limit.ts` provides a per-verified-user token bucket (10-token burst, refilling one token every six seconds) plus a separate 60-per-minute IP ceiling. It is not active until every AI Route Handler calls it after `auth.getUser()` and passes only the verified `user.id`.
 
 Turnstile tokens are time-limited and single-use at Cloudflare Siteverify. The helper rejects invalid tokens, hostname/action mismatches, provider failures, and timeouts. A form or server action is not protected until it explicitly calls this helper before its mutation; never accept a client-supplied `captchaVerified` flag. Configure the Cloudflare widget in **Managed** mode and restrict its allowed hostnames in Cloudflare. The widget must be added to each relevant form; that UI and its server mutation are not present in this starter yet.
 
