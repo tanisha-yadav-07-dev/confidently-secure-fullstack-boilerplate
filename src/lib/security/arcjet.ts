@@ -15,12 +15,12 @@ let apiClient: ReturnType<typeof arcjet> | undefined;
 let mutationClient: ReturnType<typeof arcjet> | undefined;
 
 function getPublicClient() {
+  // Public page views get WAF and coarse rate limiting. Run bot detection and
+  // advanced-signal evaluation only on API requests and mutations to control
+  // usage costs and focus checks on sensitive application entry points.
   publicClient ??= arcjet({
     key: getServerSecret("ARCJET_KEY"),
-    rules: [
-      ...baseRules,
-      detectBot({ mode: "LIVE", allow: [] })
-    ]
+    rules: baseRules
   });
   return publicClient;
 }
