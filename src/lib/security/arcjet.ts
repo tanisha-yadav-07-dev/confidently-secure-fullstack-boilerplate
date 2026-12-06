@@ -13,15 +13,19 @@ const baseRules = [
   })
 ];
 
-function createBaseClient() {
-  return arcjet({
+let baseClient: ReturnType<typeof arcjet> | undefined;
+let apiClient: ReturnType<typeof arcjet> | undefined;
+
+function getBaseClient() {
+  baseClient ??= arcjet({
     key: getServerSecret("ARCJET_KEY"),
     rules: baseRules
   });
+  return baseClient;
 }
 
-function createApiClient() {
-  return arcjet({
+function getApiClient() {
+  apiClient ??= arcjet({
     key: getServerSecret("ARCJET_KEY"),
     rules: [
       ...baseRules,
@@ -31,6 +35,7 @@ function createApiClient() {
       })
     ]
   });
+  return apiClient;
 }
 
 /**
@@ -58,7 +63,8 @@ export async function protectIncomingRequest(
     }
 
     const isApiRequest = request.nextUrl.pathname.startsWith("/api/");
-    const client = isApiRequest ? createApiClient() : createBaseClient();
+    const isMutation = !["GET", "HEAD", "OPTIONS"].includes(request.method);
+    const client = isApiRequest || isMutation ? getApiClient() : getBaseClient();
 
     const decision = await client.protect(request);
 
