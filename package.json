@@ -2,7 +2,9 @@
   "name": "securestack-starter",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=22.0.0" },
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -18,7 +20,8 @@
     "react": "19.2.1",
     "react-dom": "19.2.1",
     "server-only": "0.0.1",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@arcjet/guard": "1.16.0"
   },
   "devDependencies": {
     "@types/node": "22.19.1",
