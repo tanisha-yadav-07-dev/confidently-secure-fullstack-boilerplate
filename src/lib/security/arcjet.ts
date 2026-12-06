@@ -79,6 +79,15 @@ export async function protectIncomingRequest(
 
     const decision = await client.protect(request);
 
+    // Arcjet SDKs can fail open on analysis errors. Treat ERROR as unavailable
+    // verification, never as an allow decision.
+    if (decision.conclusion === "ERROR") {
+      return NextResponse.json(
+        { error: "Security verification is temporarily unavailable." },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     // Inspect spoofing explicitly. Bot allowlists remain empty by default, so
     // no crawler gets a bypass merely by claiming a trusted User-Agent.
     if (
